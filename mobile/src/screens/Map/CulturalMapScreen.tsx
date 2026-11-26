@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
 import MapView, { Marker, Callout } from 'react-native-maps';
 import { Header } from '../../components/common/Header';
+import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { CulturalMarker } from '../../components/map/CulturalMarker';
 import { SiteCallout } from '../../components/map/SiteCallout';
 import { siteApi } from '../../api/siteApi';
@@ -76,6 +77,7 @@ export const CulturalMapScreen = ({ navigation }: any) => {
         subtitle="Khám phá di tích & bảo tàng lân cận"
       />
 
+      <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
       <View style={styles.mapWrapper}>
         <MapView style={styles.map} initialRegion={initialRegion}>
           {sites.map(site => (
@@ -126,6 +128,7 @@ const styles = StyleSheet.create({
   },
   mapWrapper: {
     flex: 1,
+    marginTop: 12,
     position: 'relative',
   },
   map: {

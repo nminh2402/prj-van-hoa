@@ -2,6 +2,7 @@ import { CulturalArtifact, HeritageSite } from '@prj-van-hoa/shared';
 
 export type RootStackParamList = {
   MainTabs: undefined;
+  TravelSearch: undefined;
   ArtifactDetail: {
     artifactId?: string;
     artifact?: CulturalArtifact;

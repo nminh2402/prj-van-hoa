@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
+import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { artifactApi } from '../../api/artifactApi';
 import { CulturalArtifact } from '@prj-van-hoa/shared';
 
@@ -68,6 +69,7 @@ export const HomeScreen = ({ navigation }: any) => {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
         {/* Banner Quét Hiện Vật AI */}
         <TouchableOpacity
           style={styles.aiBanner}
