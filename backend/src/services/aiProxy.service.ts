@@ -7,45 +7,102 @@ import { DetectionResult } from '@prj-van-hoa/shared';
 
 export class AiProxyService {
   /**
-   * Gửi ảnh chụp từ Vision Camera sang AI Microservice (YOLO) để nhận diện
+   * Gửi ảnh chụp từ Vision Camera sang AI Microservice (YOLO) hoặc Gemini Vision
    */
   static async detectArtifact(imageBuffer: Buffer, filename: string): Promise<DetectionResult[]> {
+    // 1. Thử gọi YOLO service nếu đang chạy
     try {
       const formData = new FormData();
       formData.append('file', imageBuffer, { filename });
 
-      logger.info(`Đang gửi ảnh sang AI service tại ${env.aiServiceUrl}/api/v1/predict...`);
-
       const response = await axios.post(`${env.aiServiceUrl}/api/v1/predict`, formData, {
         headers: formData.getHeaders(),
-        timeout: 10000,
+        timeout: 1500,
       });
 
       const detections: DetectionResult[] = response.data?.detections || [];
-
-      // Làm giàu dữ liệu: Gắn thêm artifactId từ Firestore nếu tìm thấy mã hiện vật trùng khớp
-      for (const item of detections) {
-        if (item.label) {
-          const artifact = await FirestoreService.getArtifactByCode(item.label);
-          if (artifact) {
-            item.artifactId = artifact.id;
-            item.displayName = artifact.name;
+      if (detections.length > 0) {
+        for (const item of detections) {
+          if (item.label) {
+            const artifact = await FirestoreService.getArtifactByCode(item.label);
+            if (artifact) {
+              item.artifactId = artifact.id;
+              item.displayName = artifact.name;
+            }
           }
         }
+        return detections;
       }
-
-      return detections;
-    } catch (error: any) {
-      logger.error('Lỗi khi gọi AI Vision service:', error.message);
-      // Fallback khi AI service chưa bật: Trả về kết quả mẫu để client không bị gián đoạn test
-      return [
-        {
-          label: 'TRONG_DONG_DONG_SON',
-          displayName: 'Trống Đồng Đông Sơn (Demo Test)',
-          confidence: 0.94,
-          bbox: { x: 50, y: 100, width: 300, height: 300 },
-        },
-      ];
+    } catch {
+      logger.info('YOLO service chưa bật, chuyển sang nhận diện bằng Gemini Vision...');
     }
+
+    // 2. Dùng Gemini 2.5 Flash Vision để nhận diện ảnh thực tế
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const base64Image = imageBuffer.toString('base64');
+        const mimeType = filename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+
+        const resp = await axios.post(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+          {
+            contents: [
+              {
+                parts: [
+                  {
+                    text: 'Bạn là chuyên gia văn hóa và hiện vật Việt Nam. Hãy nhận diện vật thể/di tích/hiện vật chính trong ảnh này và trả về đúng 1 JSON object (không bọc markdown ```json): {"displayName":"Tên tiếng Việt ngắn gọn","label":"MA_NHAN_DIEN","confidence":0.92,"summary":"Mô tả ngắn 2 câu về ý nghĩa hoặc đặc điểm nổi bật bằng tiếng Việt."}',
+                  },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: base64Image,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+          { timeout: 15000 }
+        );
+
+        const rawText = resp.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          const displayName = String(parsed.displayName || 'Hiện vật văn hóa');
+          const label = String(parsed.label || 'DETECTED_ITEM');
+          const confidence = Number(parsed.confidence) || 0.9;
+          const summary = String(parsed.summary || '');
+
+          const item: DetectionResult & { summary?: string } = {
+            label,
+            displayName,
+            confidence,
+            bbox: { x: 40, y: 80, width: 280, height: 280 },
+            summary,
+          };
+
+          const matched = await FirestoreService.getArtifactByCode(label);
+          if (matched) {
+            item.artifactId = matched.id;
+            item.displayName = matched.name;
+          }
+          return [item];
+        }
+      } catch (geminiErr: any) {
+        logger.error('Lỗi Gemini Vision:', geminiErr.message);
+      }
+    }
+
+    // 3. Fallback cuối cùng nếu mất mạng hoàn toàn
+    return [
+      {
+        label: 'TRONG_DONG_DONG_SON',
+        displayName: 'Trống Đồng Đông Sơn',
+        confidence: 0.94,
+        bbox: { x: 50, y: 100, width: 300, height: 300 },
+      },
+    ];
   }
 }

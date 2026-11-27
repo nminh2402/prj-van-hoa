@@ -1,19 +1,35 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { BottomTabNavigator } from './BottomTabNavigator';
 import { ArtifactDetailScreen } from '../screens/ArtifactDetail/ArtifactDetailScreen';
+import { ItineraryDetailScreen } from '../screens/Itinerary/ItineraryDetailScreen';
+import { TripBuilderScreen } from '../screens/Itinerary/TripBuilderScreen';
+import { ActiveItineraryWidget } from '../contexts/ItineraryContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export const AppNavigator = () => {
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="MainTabs" component={BottomTabNavigator} />
         <Stack.Screen name="ArtifactDetail" component={ArtifactDetailScreen} />
+        <Stack.Screen name="ItineraryDetail" component={ItineraryDetailScreen} />
+        <Stack.Screen name="TripBuilder" component={TripBuilderScreen} />
       </Stack.Navigator>
+      <ActiveItineraryWidget
+        onPress={plan => {
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('ItineraryDetail', { plan });
+          }
+        }}
+      />
     </NavigationContainer>
   );
 };

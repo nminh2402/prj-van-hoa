@@ -1,9 +1,9 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
 
-// Khi chạy Android Emulator, localhost của máy host là 10.0.2.2. Trên iOS Simulator là localhost.
+// Dùng localhost kết hợp `adb reverse tcp:5000 tcp:5000` để chạy được cả trên thiết bị thật lẫn Emulator
 const BASE_URL = Platform.select({
-  android: 'http://10.0.2.2:5000/api/v1',
+  android: 'http://localhost:5000/api/v1',
   ios: 'http://localhost:5000/api/v1',
   default: 'http://localhost:5000/api/v1',
 });

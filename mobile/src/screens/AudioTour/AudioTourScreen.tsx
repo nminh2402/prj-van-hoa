@@ -1,33 +1,32 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Header } from '../../components/common/Header';
-import { AudioMiniPlayer } from '../../components/audio/AudioMiniPlayer';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 
 export const AudioTourScreen = () => {
-  const { isPlaying, currentTrack, play, togglePlay, stop } = useAudioPlayer();
+  const { isPlaying, currentTrack, play, togglePlay } = useAudioPlayer();
 
   const tours = [
     {
       id: 'tour-1',
       title: 'Hành trình Văn minh Sông Hồng & Văn hóa Đông Sơn',
-      duration: '14 phút',
-      narrator: 'Giọng đọc chuẩn Hà Nội',
-      audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+      duration: '01 phút',
+      narrator: 'Giọng đọc thuyết minh tiếng Việt',
+      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-1',
     },
     {
       id: 'tour-2',
       title: 'Nghệ thuật Gốm Chu Đậu - Tinh hoa men tro truyền thống',
-      duration: '09 phút',
-      narrator: 'Giọng đọc chuẩn Bắc Bộ',
-      audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+      duration: '01 phút',
+      narrator: 'Giọng đọc thuyết minh tiếng Việt',
+      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-2',
     },
     {
       id: 'tour-3',
       title: 'Bảo vật Quốc gia tại Hoàng thành Thăng Long',
-      duration: '22 phút',
-      narrator: 'Giọng đọc truyền cảm',
-      audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+      duration: '01 phút',
+      narrator: 'Giọng đọc thuyết minh tiếng Việt',
+      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-3',
     },
   ];
 
@@ -64,24 +63,15 @@ export const AudioTourScreen = () => {
               <View style={styles.tourInfo}>
                 <Text style={styles.tourTitle}>{item.title}</Text>
                 <View style={styles.metaRow}>
-                  <Text style={styles.metaText}>⏱ {item.duration}</Text>
+                  <Text style={styles.metaText}>{item.duration}</Text>
                   <Text style={styles.metaDot}>•</Text>
-                  <Text style={styles.metaText}>🎙️ {item.narrator}</Text>
+                  <Text style={styles.metaText}>{item.narrator}</Text>
                 </View>
               </View>
             </TouchableOpacity>
           );
         }}
       />
-
-      {currentTrack && (
-        <AudioMiniPlayer
-          title={currentTrack.title}
-          isPlaying={isPlaying}
-          onPlayPause={togglePlay}
-          onClose={stop}
-        />
-      )}
     </View>
   );
 };
