@@ -1,13 +1,23 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { GeoCoordinates, HeritageSite } from '@prj-van-hoa/shared';
 import { ItineraryPlan } from '../data/itineraryUtils';
+
+export interface MapFocusState {
+  regionName: string;
+  sites: HeritageSite[];
+  center?: GeoCoordinates;
+}
 
 interface ItineraryContextValue {
   activePlan: ItineraryPlan | null;
   visitedIds: Record<string, boolean>;
+  mapFocus: MapFocusState | null;
   startPlan: (plan: ItineraryPlan) => void;
   toggleVisited: (siteId: string) => void;
   clearPlan: () => void;
+  setMapFocus: (focus: MapFocusState | null) => void;
+  clearMapFocus: () => void;
 }
 
 const ItineraryContext = createContext<ItineraryContextValue | null>(null);
@@ -17,6 +27,7 @@ export const ItineraryProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [activePlan, setActivePlan] = useState<ItineraryPlan | null>(null);
   const [visitedIds, setVisitedIds] = useState<Record<string, boolean>>({});
+  const [mapFocus, setMapFocusState] = useState<MapFocusState | null>(null);
 
   const startPlan = useCallback((plan: ItineraryPlan) => {
     setActivePlan(prev => {
@@ -36,9 +47,26 @@ export const ItineraryProvider: React.FC<{ children: React.ReactNode }> = ({
     setVisitedIds({});
   }, []);
 
+  const setMapFocus = useCallback((focus: MapFocusState | null) => {
+    setMapFocusState(focus);
+  }, []);
+
+  const clearMapFocus = useCallback(() => {
+    setMapFocusState(null);
+  }, []);
+
   return (
     <ItineraryContext.Provider
-      value={{ activePlan, visitedIds, startPlan, toggleVisited, clearPlan }}
+      value={{
+        activePlan,
+        visitedIds,
+        mapFocus,
+        startPlan,
+        toggleVisited,
+        clearPlan,
+        setMapFocus,
+        clearMapFocus,
+      }}
     >
       {children}
     </ItineraryContext.Provider>

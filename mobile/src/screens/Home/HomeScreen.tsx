@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
@@ -15,6 +16,7 @@ import { artifactApi } from '../../api/artifactApi';
 import { siteApi } from '../../api/siteApi';
 import { CulturalArtifact, HeritageSite } from '@prj-van-hoa/shared';
 import { getImageSource } from '../../assets/heritageImages';
+import { getRegionDefaultCoordinates } from '../../utils/geoUtils';
 
 const REGIONS = [
   {
@@ -600,17 +602,87 @@ const CULTURAL_CUSTOMS = [
   },
 ];
 
+const MOCK_ARTIFACTS: CulturalArtifact[] = [
+  {
+    id: 'art-01',
+    name: 'Trống đồng Ngọc Lũ',
+    code: 'TRONG_DONG_NGOC_LU',
+    category: 'Đồ đồng Đông Sơn',
+    epoch: 'Thế kỷ II - III TCN',
+    originLocation: 'Hà Nam, Việt Nam',
+    description:
+      'Bảo vật quốc gia đỉnh cao của nghệ thuật đúc đồng Đông Sơn với hoa văn chim Lạc, thuyền chiến tinh xảo.',
+    images: ['local:trong_dong'],
+  },
+  {
+    id: 'art-02',
+    name: 'Bình Gốm Chu Đậu Hoa Lam',
+    code: 'BINH_GOM_CHU_DAU',
+    category: 'Gốm sứ cổ truyền',
+    epoch: 'Thế kỷ XV (Thời Lê sơ)',
+    originLocation: 'Hải Dương, Việt Nam',
+    description:
+      'Dòng gốm đạo danh tiếng bậc nhất Việt Nam với men tro trấu tự nhiên và nét vẽ phóng khoáng.',
+    images: ['local:gom_chu_dau'],
+  },
+  {
+    id: 'art-03',
+    name: 'Tượng Phật Bà Quan Âm Nghìn Mắt Nghìn Tay',
+    code: 'TUONG_QUAN_AM_BUT_THAP',
+    category: 'Điêu khắc gỗ cổ',
+    epoch: 'Thế kỷ XVII (Năm 1656)',
+    originLocation: 'Chùa Bút Tháp, Bắc Ninh',
+    description:
+      'Kiệt tác điêu khắc gỗ thời Lê Trung Hưng với 42 cánh tay lớn và hàng trăm cánh tay nhỏ tỏa hào quang tinh xảo.',
+    images: ['local:quan_am'],
+  },
+];
+
+const QUICK_SEARCH_PLACES = [
+  'Hà Nội',
+  'Ninh Bình',
+  'Huế',
+  'Hội An',
+  'Đà Nẵng',
+  'TP.HCM',
+  'Đà Lạt',
+];
+
 export const HomeScreen = ({ navigation }: any) => {
-  const [artifacts, setArtifacts] = useState<CulturalArtifact[]>([]);
+  const [artifacts, setArtifacts] = useState<CulturalArtifact[]>(MOCK_ARTIFACTS);
   const [sites, setSites] = useState<HeritageSite[]>(MOCK_SITES);
+  const [festivals, setFestivals] = useState(UPCOMING_FESTIVALS);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
+  const [placeQuery, setPlaceQuery] = useState('');
+
+  const handleAiPlaceSearch = (customQuery?: string) => {
+    const q = (customQuery ?? placeQuery).trim();
+    if (!q) return;
+    setPlaceQuery('');
+    navigation.navigate('PlaceSearchDetail', {
+      initialQuery: q,
+      sites,
+    });
+  };
 
   useEffect(() => {
     loadFeaturedArtifacts();
     loadFeaturedSites();
+    loadFestivals();
   }, []);
+
+  const loadFestivals = async () => {
+    try {
+      const res = await siteApi.getFestivals();
+      if (res?.data?.length) {
+        setFestivals(res.data as any);
+      }
+    } catch {
+      // Giữ UPCOMING_FESTIVALS khi offline
+    }
+  };
 
   const inferRegion = (address?: string): string => {
     if (!address) return 'Hà Nội';
@@ -667,6 +739,9 @@ export const HomeScreen = ({ navigation }: any) => {
     : sites;
 
   const mapArtifactImage = (art: CulturalArtifact): string => {
+    if (art.images?.[0]?.startsWith('local:')) {
+      return art.images[0];
+    }
     const code = (art.code || '').toUpperCase();
     const name = (art.name || '').toLowerCase();
     if (code.includes('TRONG_DONG') || name.includes('trống đồng')) return 'local:trong_dong';
@@ -687,33 +762,11 @@ export const HomeScreen = ({ navigation }: any) => {
           }))
         );
       } else {
-        // Mock data nếu backend chưa có dữ liệu mẫu
-        setArtifacts([
-          {
-            id: 'art-01',
-            name: 'Trống đồng Ngọc Lũ',
-            code: 'TRONG_DONG_NGOC_LU',
-            category: 'Đồ đồng Đông Sơn',
-            epoch: 'Thế kỷ II - III TCN',
-            originLocation: 'Hà Nam, Việt Nam',
-            description: 'Bảo vật quốc gia đỉnh cao của nghệ thuật đúc đồng Đông Sơn với hoa văn chim Lạc, thuyền chiến tinh xảo.',
-            images: ['local:trong_dong'],
-            audioGuideUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-          },
-          {
-            id: 'art-02',
-            name: 'Bình Gốm Chu Đậu Hoa Lam',
-            code: 'BINH_GOM_CHU_DAU',
-            category: 'Gốm sứ cổ truyền',
-            epoch: 'Thế kỷ XV (Thời Lê sơ)',
-            originLocation: 'Hải Dương, Việt Nam',
-            description: 'Dòng gốm đạo danh tiếng bậc nhất Việt Nam với men tro trấu tự nhiên và nét vẽ phóng khoáng.',
-            images: ['local:gom_chu_dau'],
-          },
-        ]);
+        setArtifacts(MOCK_ARTIFACTS);
       }
     } catch (e) {
-      console.warn('Lỗi tải hiện vật:', e);
+      console.log('[HomeScreen] Dùng dữ liệu hiện vật cục bộ:', e);
+      setArtifacts(prev => (prev.length > 0 ? prev : MOCK_ARTIFACTS));
     } finally {
       setLoading(false);
     }
@@ -726,15 +779,110 @@ export const HomeScreen = ({ navigation }: any) => {
         subtitle="Di tích, lễ hội, phong tục & hành trình khám phá"
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
+
+        {/* Banner Gợi ý Du lịch & Ẩm thực tự động theo nhu cầu */}
+        <TouchableOpacity
+          style={styles.recommendBanner}
+          activeOpacity={0.9}
+          onPress={() =>
+            navigation.navigate('SmartRecommend', {
+              sites,
+              initialRegion: selectedRegion || 'Hà Nội',
+            })
+          }
+        >
+          <View style={styles.recommendBadge}>
+            <Text style={styles.recommendBadgeText}>✨ TRỢ LÝ GỢI Ý AI</Text>
+          </View>
+          <Text style={styles.recommendTitle}>
+            Gợi ý Du lịch & Ăn uống theo nhu cầu
+          </Text>
+          <Text style={styles.recommendSubtitle}>
+            Chọn sở thích, ngân sách, gu ăn uống — tự động đề xuất điểm tham quan, quán ngon & lịch trình chi tiết.
+          </Text>
+          <View style={styles.recommendCta}>
+            <Text style={styles.recommendCtaText}>Khám phá gợi ý ngay →</Text>
+          </View>
+        </TouchableOpacity>
 
         {/* Section 1: Bạn muốn đi đâu chơi? */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Bạn muốn đi đâu chơi?</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('MapTab')}>
+          <TouchableOpacity
+            onPress={() => {
+              if (selectedRegion) {
+                navigation.navigate('MapTab', {
+                  routeSites: filteredSites,
+                  focusRegion: selectedRegion,
+                  focusCenter:
+                    filteredSites[0]?.coordinates ||
+                    getRegionDefaultCoordinates(selectedRegion),
+                });
+              } else {
+                navigation.navigate('MapTab');
+              }
+            }}
+          >
             <Text style={styles.seeMoreText}>Xem bản đồ</Text>
           </TouchableOpacity>
+        </View>
+
+        {/* Thanh tìm kiếm bất kỳ địa danh nào tích hợp AI */}
+        <View style={styles.aiSearchContainer}>
+          <View style={styles.aiSearchRow}>
+            <View style={styles.aiSearchInputWrap}>
+              <Text style={styles.aiSearchIcon}>🔍</Text>
+              <TextInput
+                style={styles.aiSearchInput}
+                placeholder="Tra cứu "
+                placeholderTextColor="#9A8C82"
+                value={placeQuery}
+                onChangeText={setPlaceQuery}
+                returnKeyType="search"
+                onSubmitEditing={() => handleAiPlaceSearch()}
+              />
+              {placeQuery.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setPlaceQuery('')}
+                  style={styles.aiSearchClear}
+                >
+                  <Text style={styles.aiSearchClearText}>✕</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.aiSearchBtn,
+                !placeQuery.trim() && styles.aiSearchBtnMuted,
+              ]}
+              activeOpacity={0.85}
+              onPress={() => handleAiPlaceSearch()}
+            >
+              <Text style={styles.aiSearchBtnText}>✨ Tìm kiếm</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickSearchRow}
+          >
+            {QUICK_SEARCH_PLACES.map(name => (
+              <TouchableOpacity
+                key={name}
+                style={styles.quickSearchChip}
+                activeOpacity={0.8}
+                onPress={() => handleAiPlaceSearch(name)}
+              >
+                <Text style={styles.quickSearchText}>📍 {name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
 
         <FlatList
@@ -905,7 +1053,7 @@ export const HomeScreen = ({ navigation }: any) => {
         </View>
 
         <FlatList
-          data={UPCOMING_FESTIVALS}
+          data={festivals}
           keyExtractor={item => item.id}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -1369,5 +1517,136 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#7C6E65',
     marginTop: 2,
+  },
+  recommendBanner: {
+    marginHorizontal: 16,
+    marginTop: 14,
+    backgroundColor: '#8B1E1E',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#C8963E',
+    elevation: 4,
+    shadowColor: '#8B1E1E',
+    shadowOpacity: 0.22,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8,
+  },
+  recommendBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 248, 231, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 150, 62, 0.7)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  recommendBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#FFE7B3',
+    letterSpacing: 0.5,
+  },
+  recommendTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  recommendSubtitle: {
+    fontSize: 12.5,
+    color: '#F5E6D3',
+    marginTop: 5,
+    lineHeight: 18,
+  },
+  recommendCta: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    backgroundColor: '#C8963E',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  recommendCtaText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  aiSearchContainer: {
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  aiSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiSearchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.2,
+    borderColor: '#E4D6BE',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 44,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 4,
+  },
+  aiSearchIcon: {
+    fontSize: 15,
+    marginRight: 6,
+  },
+  aiSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#2A1B16',
+    paddingVertical: 0,
+  },
+  aiSearchClear: {
+    padding: 4,
+  },
+  aiSearchClearText: {
+    fontSize: 13,
+    color: '#8E827A',
+    fontWeight: '700',
+  },
+  aiSearchBtn: {
+    backgroundColor: '#8B1E1E',
+    height: 44,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+  },
+  aiSearchBtnMuted: {
+    backgroundColor: '#B56363',
+  },
+  aiSearchBtnText: {
+    color: '#FFF8E7',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  quickSearchRow: {
+    gap: 7,
+    paddingTop: 9,
+  },
+  quickSearchChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E8DCC4',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+  },
+  quickSearchText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#5C4B41',
   },
 });

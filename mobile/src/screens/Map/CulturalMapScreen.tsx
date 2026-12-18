@@ -14,7 +14,7 @@ import { WebView } from 'react-native-webview';
 import { Header } from '../../components/common/Header';
 import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { siteApi } from '../../api/siteApi';
-import { HeritageSite } from '@prj-van-hoa/shared';
+import { GeoCoordinates, HeritageSite } from '@prj-van-hoa/shared';
 import { getImageSource } from '../../assets/heritageImages';
 import { useItinerary } from '../../contexts/ItineraryContext';
 
@@ -127,16 +127,26 @@ const DEFAULT_SITES: HeritageSite[] = [
 
 export const CulturalMapScreen = ({ route, navigation }: any) => {
   const routeSites: HeritageSite[] | undefined = route.params?.routeSites;
-  const { activePlan } = useItinerary();
+  const focusRegionParam: string | undefined = route.params?.focusRegion;
+  const focusCenterParam: GeoCoordinates | undefined = route.params?.focusCenter;
+  const { activePlan, mapFocus, clearMapFocus } = useItinerary();
+  const prevActivePlanRef = useRef(activePlan);
   const webViewRef = useRef<any>(null);
   const [sites, setSites] = useState<HeritageSite[]>(DEFAULT_SITES);
   const [loading, setLoading] = useState(false);
   const [selectedSite, setSelectedSite] = useState<HeritageSite | null>(null);
 
   useEffect(() => {
-    if (!activePlan && routeSites?.length) {
-      navigation.setParams({ routeSites: undefined });
+    // Chỉ reset routeSites khi người dùng chủ động tắt activePlan (từ có -> không),
+    // tránh xóa mất routeSites được truyền trực tiếp từ Gợi ý du lịch hoặc Tra cứu địa danh AI
+    if (prevActivePlanRef.current && !activePlan && routeSites?.length) {
+      navigation.setParams({
+        routeSites: undefined,
+        focusRegion: undefined,
+        focusCenter: undefined,
+      });
     }
+    prevActivePlanRef.current = activePlan;
   }, [activePlan, routeSites, navigation]);
 
   const handleLocateMe = async () => {
@@ -162,12 +172,31 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
     webViewRef.current?.injectJavaScript('window.locateMe && window.locateMe(); true;');
   };
 
-  useEffect(() => {
-    setSelectedSite(null);
-  }, [routeSites]);
+  const effectiveRouteSites = routeSites?.length
+    ? routeSites
+    : mapFocus?.sites?.length
+      ? mapFocus.sites
+      : undefined;
+  const effectiveFocusRegion =
+    focusRegionParam ||
+    mapFocus?.regionName ||
+    effectiveRouteSites?.[0]?.region ||
+    '';
+  const effectiveFocusCenter: GeoCoordinates | undefined =
+    focusCenterParam ||
+    (effectiveRouteSites?.length ? effectiveRouteSites[0].coordinates : undefined) ||
+    mapFocus?.center;
 
-  const displaySites = routeSites?.length ? routeSites : sites;
-  const isRouteMode = !!routeSites?.length;
+  useEffect(() => {
+    if (effectiveRouteSites?.length === 1) {
+      setSelectedSite(effectiveRouteSites[0]);
+    } else {
+      setSelectedSite(null);
+    }
+  }, [effectiveRouteSites]);
+
+  const displaySites = effectiveRouteSites?.length ? effectiveRouteSites : sites;
+  const isRouteMode = !!effectiveRouteSites?.length || !!effectiveFocusCenter;
 
   useEffect(() => {
     loadHeritageSites();
@@ -199,11 +228,24 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
         setSites(merged);
       }
     } catch (e) {
-      console.warn('Lỗi tải di tích bản đồ:', e);
+      console.log('[CulturalMap] Dùng dữ liệu di tích cục bộ:', e);
     } finally {
       setLoading(false);
     }
   };
+
+  const initialCenter = useMemo<GeoCoordinates>(() => {
+    if (effectiveFocusCenter) {
+      return effectiveFocusCenter;
+    }
+    if (displaySites.length > 0) {
+      return displaySites[0].coordinates;
+    }
+    return { latitude: 21.0338, longitude: 105.8431 };
+  }, [effectiveFocusCenter, displaySites]);
+
+  const initialZoom =
+    isRouteMode && displaySites.length === 1 ? 15 : isRouteMode ? 13 : 14;
 
   const leafletHtml = useMemo(() => {
     const markersJson = JSON.stringify(
@@ -240,7 +282,7 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
 <body>
   <div id="map"></div>
   <script>
-    var map = L.map('map').setView([21.0338, 105.8431], 14);
+    var map = L.map('map').setView([${initialCenter.latitude}, ${initialCenter.longitude}], ${initialZoom});
     L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
       maxZoom: 19,
       subdomains: ['a', 'b', 'c'],
@@ -249,11 +291,16 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
 
     var sites = ${markersJson};
     var latLngs = [];
+    var escapeHtml = function(str) {
+      return String(str).replace(/[&<>"']/g, function(ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+      });
+    };
     sites.forEach(function(site) {
       latLngs.push([site.lat, site.lng]);
       var icon = L.divIcon({
         className: '',
-        html: '<div class="custom-pin">' + site.name + '</div>',
+        html: '<div class="custom-pin">' + escapeHtml(site.name) + '</div>',
         iconSize: [140, 24],
         iconAnchor: [70, 12]
       });
@@ -263,23 +310,27 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
       });
     });
 
-    if (${isRouteMode ? 'true' : 'false'} && latLngs.length > 1) {
-      map.fitBounds(latLngs, { padding: [45, 45] });
-      var osrmCoords = sites.map(function(s) { return s.lng + ',' + s.lat; }).join(';');
-      fetch('https://router.project-osrm.org/route/v1/driving/' + osrmCoords + '?overview=full&geometries=geojson')
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data && data.routes && data.routes.length > 0) {
-            L.geoJSON(data.routes[0].geometry, {
-              style: { color: '#8B1E1E', weight: 4.5, opacity: 0.9 }
-            }).addTo(map);
-          } else {
+    if (${isRouteMode ? 'true' : 'false'}) {
+      if (latLngs.length === 1) {
+        map.setView(latLngs[0], 15);
+      } else if (latLngs.length > 1) {
+        map.fitBounds(latLngs, { padding: [50, 50], maxZoom: 15 });
+        var osrmCoords = sites.map(function(s) { return s.lng + ',' + s.lat; }).join(';');
+        fetch('https://router.project-osrm.org/route/v1/driving/' + osrmCoords + '?overview=full&geometries=geojson')
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (data && data.routes && data.routes.length > 0) {
+              L.geoJSON(data.routes[0].geometry, {
+                style: { color: '#8B1E1E', weight: 4.5, opacity: 0.9 }
+              }).addTo(map);
+            } else {
+              L.polyline(latLngs, { color: '#8B1E1E', weight: 3.5, dashArray: '6, 6' }).addTo(map);
+            }
+          })
+          .catch(function() {
             L.polyline(latLngs, { color: '#8B1E1E', weight: 3.5, dashArray: '6, 6' }).addTo(map);
-          }
-        })
-        .catch(function() {
-          L.polyline(latLngs, { color: '#8B1E1E', weight: 3.5, dashArray: '6, 6' }).addTo(map);
-        });
+          });
+      }
     }
 
     var myMarker = null;
@@ -329,19 +380,27 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
   </script>
 </body>
 </html>`;
-  }, [displaySites, isRouteMode]);
+  }, [displaySites, isRouteMode, initialCenter, initialZoom]);
+
+  const mapKey = isRouteMode
+    ? `focus-${effectiveFocusRegion}-${initialCenter.latitude.toFixed(4)}-${initialCenter.longitude.toFixed(4)}-${displaySites.map(s => s.id).join('-')}`
+    : 'all-sites';
 
   return (
     <View style={styles.container}>
       <Header
         title="Bản Đồ Văn Hóa"
-        subtitle="Chạm vào điểm di tích để xem chi tiết"
+        subtitle={
+          effectiveFocusRegion
+            ? `Đang hiển thị khu vực ${effectiveFocusRegion}`
+            : 'Chạm vào điểm di tích để xem chi tiết'
+        }
       />
 
       <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
       <View style={styles.mapWrapper}>
         <WebView
-          key={isRouteMode ? `route-${displaySites.map(s => s.id).join('-')}` : 'all-sites'}
+          key={mapKey}
           ref={webViewRef}
           originWhitelist={['*']}
           source={{ html: leafletHtml, baseUrl: 'https://localhost' }}
@@ -349,6 +408,13 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
           javaScriptEnabled
           domStorageEnabled
           geolocationEnabled
+          mixedContentMode="compatibility"
+          onError={() =>
+            Alert.alert(
+              'Không tải được bản đồ',
+              'Vui lòng kiểm tra kết nối mạng trên điện thoại rồi thử lại.'
+            )
+          }
           onMessage={event => {
             try {
               const payload = JSON.parse(event.nativeEvent.data);
@@ -358,7 +424,7 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
               } else if (payload.type === 'LOC_ERROR') {
                 Alert.alert(
                   'Không lấy được vị trí',
-                  'Vui lòng bật GPS (Vị trí) trên tablet và thử lại.'
+                  'Vui lòng bật GPS (Vị trí) trên thiết bị và thử lại.'
                 );
               }
             } catch {}
@@ -378,14 +444,21 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
 
         {isRouteMode && (
           <View style={styles.routeBanner}>
-            <Text style={styles.routeBannerText}>
-              Đang xem lộ trình ({displaySites.length} điểm)
+            <Text style={styles.routeBannerText} numberOfLines={1}>
+              {effectiveFocusRegion
+                ? `Đang xem tại ${effectiveFocusRegion} (${displaySites.length} điểm)`
+                : `Đang xem lộ trình (${displaySites.length} điểm)`}
             </Text>
             <TouchableOpacity
               style={styles.resetRouteBtn}
               onPress={() => {
                 setSelectedSite(null);
-                navigation.setParams({ routeSites: undefined });
+                clearMapFocus();
+                navigation.setParams({
+                  routeSites: undefined,
+                  focusRegion: undefined,
+                  focusCenter: undefined,
+                });
               }}
             >
               <Text style={styles.resetRouteText}>Đặt lại bản đồ</Text>

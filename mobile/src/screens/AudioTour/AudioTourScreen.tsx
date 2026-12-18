@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
+import { API_BASE_URL } from '../../api/client';
 
 export const AudioTourScreen = () => {
   const { isPlaying, currentTrack, play, togglePlay } = useAudioPlayer();
@@ -12,21 +13,21 @@ export const AudioTourScreen = () => {
       title: 'Hành trình Văn minh Sông Hồng & Văn hóa Đông Sơn',
       duration: '01 phút',
       narrator: 'Giọng đọc thuyết minh tiếng Việt',
-      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-1',
+      audioUrl: `${API_BASE_URL}/audio/tour/tour-1`,
     },
     {
       id: 'tour-2',
       title: 'Nghệ thuật Gốm Chu Đậu - Tinh hoa men tro truyền thống',
       duration: '01 phút',
       narrator: 'Giọng đọc thuyết minh tiếng Việt',
-      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-2',
+      audioUrl: `${API_BASE_URL}/audio/tour/tour-2`,
     },
     {
       id: 'tour-3',
       title: 'Bảo vật Quốc gia tại Hoàng thành Thăng Long',
       duration: '01 phút',
       narrator: 'Giọng đọc thuyết minh tiếng Việt',
-      audioUrl: 'http://localhost:5000/api/v1/audio/tour/tour-3',
+      audioUrl: `${API_BASE_URL}/audio/tour/tour-3`,
     },
   ];
 

@@ -2,14 +2,15 @@ import axios from 'axios';
 import { Platform } from 'react-native';
 
 // Dùng localhost kết hợp `adb reverse tcp:5000 tcp:5000` để chạy được cả trên thiết bị thật lẫn Emulator
-const BASE_URL = Platform.select({
-  android: 'http://localhost:5000/api/v1',
-  ios: 'http://localhost:5000/api/v1',
-  default: 'http://localhost:5000/api/v1',
-});
+export const API_BASE_URL =
+  Platform.select({
+    android: 'http://localhost:5000/api/v1',
+    ios: 'http://localhost:5000/api/v1',
+    default: 'http://localhost:5000/api/v1',
+  }) || 'http://localhost:5000/api/v1';
 
 export const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -29,7 +30,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   response => response.data,
   error => {
-    console.error('API Error:', error.response?.data || error.message);
+    console.log('[API Error]', error.response?.data || error.message);
     return Promise.reject(error.response?.data || error);
   }
 );

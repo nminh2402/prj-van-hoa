@@ -9,6 +9,8 @@ import { BottomTabNavigator } from './BottomTabNavigator';
 import { ArtifactDetailScreen } from '../screens/ArtifactDetail/ArtifactDetailScreen';
 import { ItineraryDetailScreen } from '../screens/Itinerary/ItineraryDetailScreen';
 import { TripBuilderScreen } from '../screens/Itinerary/TripBuilderScreen';
+import { SmartRecommendScreen } from '../screens/Recommendation/SmartRecommendScreen';
+import { PlaceSearchDetailScreen } from '../screens/Search/PlaceSearchDetailScreen';
 import { ActiveItineraryWidget } from '../contexts/ItineraryContext';
 import { TravelSearchScreen } from '../screens/TravelSearch/TravelSearchScreen';
 
@@ -24,6 +26,8 @@ export const AppNavigator = () => {
         <Stack.Screen name="ArtifactDetail" component={ArtifactDetailScreen} />
         <Stack.Screen name="ItineraryDetail" component={ItineraryDetailScreen} />
         <Stack.Screen name="TripBuilder" component={TripBuilderScreen} />
+        <Stack.Screen name="SmartRecommend" component={SmartRecommendScreen} />
+        <Stack.Screen name="PlaceSearchDetail" component={PlaceSearchDetailScreen} />
       </Stack.Navigator>
       <ActiveItineraryWidget
         onPress={plan => {

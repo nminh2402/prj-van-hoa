@@ -1,4 +1,4 @@
-import { CulturalArtifact, HeritageSite } from '@prj-van-hoa/shared';
+import { CulturalArtifact, GeoCoordinates, HeritageSite } from '@prj-van-hoa/shared';
 import { ItineraryPlan } from '../data/itineraryUtils';
 
 export interface FestivalVideo {
@@ -35,11 +35,25 @@ export type RootStackParamList = {
   TripBuilder: {
     sites: HeritageSite[];
   };
+  SmartRecommend: {
+    sites?: HeritageSite[];
+    initialRegion?: string;
+  } | undefined;
+  PlaceSearchDetail: {
+    initialQuery: string;
+    sites?: HeritageSite[];
+  };
 };
 
 export type BottomTabParamList = {
   HomeTab: undefined;
-  MapTab: { routeSites?: HeritageSite[] } | undefined;
+  MapTab:
+    | {
+        routeSites?: HeritageSite[];
+        focusRegion?: string;
+        focusCenter?: GeoCoordinates;
+      }
+    | undefined;
   ScannerTab: undefined;
   AudioTourTab: undefined;
 };

@@ -33,6 +33,7 @@ export const ScannerScreen = ({ navigation }: any) => {
   const handleCaptureAndDetect = async () => {
     if (!cameraRef.current) return;
 
+    let capturedPhotoUri = '';
     try {
       setIsScanning(true);
       setScanResult(null);
@@ -40,32 +41,38 @@ export const ScannerScreen = ({ navigation }: any) => {
         enableShutterSound: false,
       });
 
-      const photoUri = `file://${photo.path}`;
+      capturedPhotoUri = `file://${photo.path}`;
       // Gọi API xử lý nhận diện ảnh
-      const result: any = await aiApi.detectArtifact(photoUri);
+      const result: any = await aiApi.detectArtifact(capturedPhotoUri);
       const detectedList: any[] =
         result?.data?.detections || result?.detections || [];
 
       if (detectedList.length > 0) {
         setDetections(detectedList);
         setScanResult({
-          photoUri,
+          photoUri: capturedPhotoUri,
           detection: detectedList[0],
         });
       } else {
         Alert.alert('Chưa nhận diện được', 'Không tìm thấy đối tượng phù hợp. Hãy thử đổi góc chụp và đủ ánh sáng.');
       }
     } catch (error: any) {
-      console.warn('Lỗi quét camera:', error);
+      console.log('[Scanner] Lỗi quét camera:', error);
       Alert.alert('Thông báo', 'Không thể kết nối đến máy chủ nhận diện AI. Đang hiển thị kết quả giả lập mẫu.');
-      setDetections([
-        {
-          label: 'TRONG_DONG_DONG_SON',
-          displayName: 'Trống Đồng Đông Sơn',
-          confidence: 0.94,
-          bbox: { x: 50, y: 100, width: 300, height: 300 },
-        },
-      ]);
+      const fallbackDetection = {
+        label: 'TRONG_DONG_DONG_SON',
+        displayName: 'Trống Đồng Đông Sơn',
+        confidence: 0.94,
+        bbox: { x: 50, y: 100, width: 300, height: 300 },
+        summary: 'Bảo vật tiêu biểu cho văn minh lúa nước Đông Sơn với họa tiết mặt trời và chim Lạc đặc trưng.',
+      };
+      setDetections([fallbackDetection]);
+      if (capturedPhotoUri) {
+        setScanResult({
+          photoUri: capturedPhotoUri,
+          detection: fallbackDetection,
+        });
+      }
     } finally {
       setIsScanning(false);
     }
@@ -141,6 +148,7 @@ export const ScannerScreen = ({ navigation }: any) => {
             device={device}
             isActive={isFocused}
             photo={true}
+            photoQualityBalance="speed"
           />
         ) : (
           <View style={styles.noCameraView}>
