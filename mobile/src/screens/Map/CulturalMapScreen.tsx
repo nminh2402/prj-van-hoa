@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Header } from '../../components/common/Header';
+import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { siteApi } from '../../api/siteApi';
 import { HeritageSite } from '@prj-van-hoa/shared';
 import { getImageSource } from '../../assets/heritageImages';
@@ -337,6 +338,7 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
         subtitle="Chạm vào điểm di tích để xem chi tiết"
       />
 
+      <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
       <View style={styles.mapWrapper}>
         <WebView
           key={isRouteMode ? `route-${displaySites.map(s => s.id).join('-')}` : 'all-sites'}
@@ -442,6 +444,7 @@ const styles = StyleSheet.create({
   },
   mapWrapper: {
     flex: 1,
+    marginTop: 12,
     position: 'relative',
   },
   map: {

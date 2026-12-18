@@ -10,6 +10,7 @@ import { ArtifactDetailScreen } from '../screens/ArtifactDetail/ArtifactDetailSc
 import { ItineraryDetailScreen } from '../screens/Itinerary/ItineraryDetailScreen';
 import { TripBuilderScreen } from '../screens/Itinerary/TripBuilderScreen';
 import { ActiveItineraryWidget } from '../contexts/ItineraryContext';
+import { TravelSearchScreen } from '../screens/TravelSearch/TravelSearchScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -19,6 +20,7 @@ export const AppNavigator = () => {
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="MainTabs" component={BottomTabNavigator} />
+        <Stack.Screen name="TravelSearch" component={TravelSearchScreen} />
         <Stack.Screen name="ArtifactDetail" component={ArtifactDetailScreen} />
         <Stack.Screen name="ItineraryDetail" component={ItineraryDetailScreen} />
         <Stack.Screen name="TripBuilder" component={TripBuilderScreen} />
