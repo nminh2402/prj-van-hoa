@@ -16,7 +16,8 @@ import { Header } from '../../components/common/Header';
 import { CustomButton } from '../../components/common/CustomButton';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { artifactApi } from '../../api/artifactApi';
-import { apiClient } from '../../api/client';
+import { siteApi } from '../../api/siteApi';
+import { API_BASE_URL, apiClient } from '../../api/client';
 import { CulturalArtifact, HeritageSite, SiteReview } from '@prj-van-hoa/shared';
 import { FestivalItem } from '../../navigation/types';
 import { getImageSource } from '../../assets/heritageImages';
@@ -72,6 +73,7 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
   const [reviewAuthor, setReviewAuthor] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [reviewRating, setReviewRating] = useState(5.0);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [expandedFaqIdx, setExpandedFaqIdx] = useState<number | null>(0);
   const [customQuestion, setCustomQuestion] = useState('');
   const [qaHistory, setQaHistory] = useState<{ q: string; a: string }[]>([]);
@@ -83,11 +85,15 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
     if (!q || !site || askingAi) return;
     setAskingAi(true);
     try {
-      const res: any = await apiClient.post('/ai/ask', {
-        question: q,
-        siteName: site.name,
-        siteContext: `${site.description} ${site.architectureNote || ''}`,
-      });
+      const res: any = await apiClient.post(
+        '/ai/ask',
+        {
+          question: q,
+          siteName: site.name,
+          siteContext: `${site.description} ${site.architectureNote || ''}`,
+        },
+        { timeout: 25000 }
+      );
       const answer = res?.data?.answer || 'Hiện chưa có câu trả lời phù hợp.';
       setQaHistory(prev => [{ q, a: answer }, ...prev]);
       setCustomQuestion('');
@@ -98,25 +104,59 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
-  const handleAddReview = () => {
+  const handleAddReview = async () => {
     const comment = reviewComment.trim();
     if (!comment) {
       Alert.alert('Thiếu nội dung', 'Vui lòng nhập cảm nhận của bạn.');
       return;
     }
-    const newReview: SiteReview = {
-      id: `rev-${Date.now()}`,
-      author: reviewAuthor.trim() || 'Khách tham quan',
-      date: new Date().toISOString().slice(0, 10),
-      rating: reviewRating,
-      label: reviewRating >= 4.5 ? 'Hài lòng' : 'Tốt',
-      comment,
-    };
-    setReviews(prev => [newReview, ...prev]);
-    setReviewAuthor('');
-    setReviewComment('');
-    setReviewRating(5.0);
-    setShowReviewForm(false);
+    if (submittingReview) return;
+
+    const author = reviewAuthor.trim() || 'Khách tham quan';
+    setSubmittingReview(true);
+    try {
+      if (site && !site.id.startsWith('site-')) {
+        const res = await siteApi.addReview(site.id, {
+          author,
+          rating: reviewRating,
+          comment,
+        });
+        if (res?.data?.reviews) {
+          setReviews(res.data.reviews);
+        }
+      } else {
+        const newReview: SiteReview = {
+          id: `rev-${Date.now()}`,
+          author,
+          date: new Date().toISOString().slice(0, 10),
+          rating: reviewRating,
+          label: reviewRating >= 4.5 ? 'Hài lòng' : 'Tốt',
+          comment,
+        };
+        setReviews(prev => [newReview, ...prev]);
+      }
+      setReviewAuthor('');
+      setReviewComment('');
+      setReviewRating(5.0);
+      setShowReviewForm(false);
+    } catch {
+      // Fallback lưu tạm nếu mất kết nối
+      const fallbackReview: SiteReview = {
+        id: `rev-${Date.now()}`,
+        author,
+        date: new Date().toISOString().slice(0, 10),
+        rating: reviewRating,
+        label: reviewRating >= 4.5 ? 'Hài lòng' : 'Tốt',
+        comment,
+      };
+      setReviews(prev => [fallbackReview, ...prev]);
+      setReviewAuthor('');
+      setReviewComment('');
+      setReviewRating(5.0);
+      setShowReviewForm(false);
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const { isPlaying, currentTrack, play, togglePlay } = useAudioPlayer();
@@ -127,6 +167,19 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
     }
   }, [artifactId]);
 
+  useEffect(() => {
+    if (site && !site.id.startsWith('site-')) {
+      siteApi
+        .getById(site.id)
+        .then(res => {
+          if (res?.data?.reviews) {
+            setReviews(res.data.reviews);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [site]);
+
   const loadDetail = async (id: string) => {
     setLoading(true);
     try {
@@ -135,7 +188,7 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
         setArtifact(res.data);
       }
     } catch (e) {
-      console.warn('Lỗi tải chi tiết:', e);
+      console.log('[ArtifactDetail] Lỗi tải chi tiết:', e);
     } finally {
       setLoading(false);
     }
@@ -150,20 +203,25 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
       return;
     }
     const fallbackText = `${site.name}. ${site.description} ${site.architectureNote || ''}`;
-    const url = `http://localhost:5000/api/v1/audio/site?name=${encodeURIComponent(
+    const url = `${API_BASE_URL}/audio/site?name=${encodeURIComponent(
       site.name
     )}&text=${encodeURIComponent(fallbackText)}`;
     play(site.name, url);
   };
 
   const handlePlayAudioGuide = () => {
+    const trackTitle = artifact?.name || 'Trống Đồng Đông Sơn';
+    if (isPlaying && currentTrack?.title === trackTitle) {
+      togglePlay();
+      return;
+    }
     const narrationText = artifact
       ? `${artifact.name}. Niên đại ${artifact.epoch}. Xuất xứ ${artifact.originLocation}. ${artifact.description}`
       : 'Trống đồng Đông Sơn là hiện vật tiêu biểu cho nền văn minh nông nghiệp lúa nước rực rỡ của người Việt cổ.';
-    const ttsUrl = `http://localhost:5000/api/v1/audio/speak?text=${encodeURIComponent(
+    const ttsUrl = `${API_BASE_URL}/audio/speak?text=${encodeURIComponent(
       narrationText
     )}`;
-    play(artifact?.name || 'Thuyết minh hiện vật', ttsUrl);
+    play(trackTitle, ttsUrl);
   };
 
   if (loading) {
@@ -240,7 +298,9 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
                     key={video.id}
                     activeOpacity={0.88}
                     onPress={() =>
-                      Linking.openURL(`https://www.youtube.com/watch?v=${video.id}`)
+                      Linking.openURL(`https://www.youtube.com/watch?v=${video.id}`).catch(() =>
+                        Alert.alert('Không mở được video', 'Thiết bị chưa hỗ trợ mở liên kết YouTube lúc này.')
+                      )
                     }
                     style={{
                       backgroundColor: '#FFFFFF',
@@ -506,8 +566,14 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
                   numberOfLines={3}
                   style={[styles.reviewInput, { height: 74, textAlignVertical: 'top' }]}
                 />
-                <TouchableOpacity style={styles.submitReviewBtn} onPress={handleAddReview}>
-                  <Text style={styles.submitReviewText}>Gửi đánh giá</Text>
+                <TouchableOpacity
+                  style={[styles.submitReviewBtn, submittingReview && { opacity: 0.6 }]}
+                  onPress={handleAddReview}
+                  disabled={submittingReview}
+                >
+                  <Text style={styles.submitReviewText}>
+                    {submittingReview ? 'Đang lưu...' : 'Gửi đánh giá'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -656,9 +722,13 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
           {!hideAudio && (
             <View style={styles.audioSection}>
               <CustomButton
-                title={isPlaying ? 'Tạm dừng Thuyết minh' : 'Nghe Thuyết minh Tự động'}
+                title={
+                  isPlaying && currentTrack?.title === current.name
+                    ? 'Tạm dừng Thuyết minh'
+                    : 'Nghe Thuyết minh Tự động'
+                }
                 variant="secondary"
-                onPress={isPlaying ? togglePlay : handlePlayAudioGuide}
+                onPress={handlePlayAudioGuide}
               />
             </View>
           )}

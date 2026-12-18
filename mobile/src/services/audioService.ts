@@ -6,6 +6,7 @@ Sound.setCategory('Playback');
 export class AudioService {
   private static soundInstance: Sound | null = null;
   private static currentSpeed = 1.0;
+  private static onCompleteCallback?: () => void;
 
   static playAudio(
     url: string,
@@ -14,31 +15,43 @@ export class AudioService {
     onReady?: (durationSeconds: number) => void
   ) {
     this.stopAudio();
+    this.onCompleteCallback = onComplete;
 
-    this.soundInstance = new Sound(url, undefined, error => {
+    const sound = new Sound(url, undefined, error => {
+      // Bỏ qua nếu đã có bài khác thay thế hoặc đã gọi stopAudio()
+      if (this.soundInstance !== sound) {
+        sound.release();
+        return;
+      }
+
       if (error) {
-        console.error('Lỗi nạp audio:', error);
+        console.log('[AudioService] Lỗi nạp audio:', error);
+        sound.release();
+        this.soundInstance = null;
         onError?.(error);
         return;
       }
 
-      const duration = this.soundInstance?.getDuration() || 0;
+      const duration = sound.getDuration() || 0;
       onReady?.(duration);
 
       if (this.currentSpeed !== 1.0) {
         try {
-          this.soundInstance?.setSpeed(this.currentSpeed);
+          sound.setSpeed(this.currentSpeed);
         } catch {}
       }
 
-      this.soundInstance?.play(success => {
+      sound.play(success => {
+        if (this.soundInstance !== sound) return;
         if (success) {
-          onComplete?.();
+          this.onCompleteCallback?.();
         } else {
-          console.warn('Phát audio bị gián đoạn');
+          console.log('[AudioService] Phát audio bị gián đoạn');
         }
       });
     });
+
+    this.soundInstance = sound;
   }
 
   static pauseAudio() {
@@ -48,8 +61,19 @@ export class AudioService {
   }
 
   static resumeAudio() {
-    if (this.soundInstance) {
-      this.soundInstance.play();
+    const sound = this.soundInstance;
+    if (sound) {
+      if (this.currentSpeed !== 1.0) {
+        try {
+          sound.setSpeed(this.currentSpeed);
+        } catch {}
+      }
+      sound.play(success => {
+        if (this.soundInstance !== sound) return;
+        if (success) {
+          this.onCompleteCallback?.();
+        }
+      });
     }
   }
 
@@ -78,10 +102,12 @@ export class AudioService {
   }
 
   static stopAudio() {
-    if (this.soundInstance) {
-      this.soundInstance.stop(() => {
-        this.soundInstance?.release();
-        this.soundInstance = null;
+    const prev = this.soundInstance;
+    this.soundInstance = null;
+    this.onCompleteCallback = undefined;
+    if (prev) {
+      prev.stop(() => {
+        prev.release();
       });
     }
   }

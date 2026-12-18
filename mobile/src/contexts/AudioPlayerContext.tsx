@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { AudioService } from '../services/audioService';
 import { AudioMiniPlayer } from '../components/audio/AudioMiniPlayer';
 
@@ -47,7 +48,16 @@ export const AudioPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setIsPlaying(false);
         setCurrentTime(0);
       },
-      () => setIsPlaying(false),
+      () => {
+        setIsPlaying(false);
+        setCurrentTrack(null);
+        setCurrentTime(0);
+        setDuration(0);
+        Alert.alert(
+          'Không phát được thuyết minh',
+          'Không thể tải âm thanh từ máy chủ. Vui lòng kiểm tra kết nối Backend và thử lại.'
+        );
+      },
       dur => setDuration(dur)
     );
   }, []);

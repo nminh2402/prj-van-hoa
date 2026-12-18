@@ -37,15 +37,16 @@ export class AiProxyService {
       logger.info('YOLO service chưa bật, chuyển sang nhận diện bằng Gemini Vision...');
     }
 
-    // 2. Dùng Gemini 2.5 Flash Vision để nhận diện ảnh thực tế
+    // 2. Dùng Gemini Vision để nhận diện ảnh thực tế
     const apiKey = process.env.GEMINI_API_KEY;
+    const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     if (apiKey) {
       try {
         const base64Image = imageBuffer.toString('base64');
         const mimeType = filename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
 
         const resp = await axios.post(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
           {
             contents: [
               {
@@ -62,11 +63,17 @@ export class AiProxyService {
                 ],
               },
             ],
+            generationConfig: {
+              thinkingConfig: { thinkingLevel: 'minimal' },
+              maxOutputTokens: 512,
+            },
           },
-          { timeout: 15000 }
+          { timeout: 25000 }
         );
 
-        const rawText = resp.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parts: any[] = resp.data?.candidates?.[0]?.content?.parts || [];
+        const textPart = parts.find(p => p?.text && !p?.thought) || parts[0];
+        const rawText = textPart?.text || '';
         const jsonMatch = rawText.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           const parsed = JSON.parse(jsonMatch[0]);
@@ -91,7 +98,10 @@ export class AiProxyService {
           return [item];
         }
       } catch (geminiErr: any) {
-        logger.error('Lỗi Gemini Vision:', geminiErr.message);
+        logger.error(
+          'Lỗi Gemini Vision:',
+          geminiErr.response?.data?.error?.message || geminiErr.message
+        );
       }
     }
 

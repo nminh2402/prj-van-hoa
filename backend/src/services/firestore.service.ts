@@ -1,12 +1,13 @@
 import { db } from '../config/firebase';
-import { CulturalArtifact } from '@prj-van-hoa/shared';
+import { CulturalArtifact, SiteReview } from '@prj-van-hoa/shared';
 
 export class FirestoreService {
   private static artifactCol = 'artifacts';
   private static siteCol = 'heritage_sites';
+  private static festivalCol = 'festivals';
 
   // --- Artifacts ---
-  static async getAllArtifacts(category?: string, limit: number = 20) {
+  static async getAllArtifacts(category?: string, limit: number = 30) {
     let query: FirebaseFirestore.Query = db.collection(this.artifactCol);
     if (category) {
       query = query.where('category', '==', category);
@@ -56,5 +57,37 @@ export class FirestoreService {
       updatedAt: new Date().toISOString(),
     });
     return { id: docRef.id, ...data };
+  }
+
+  static async addSiteReview(siteId: string, review: SiteReview) {
+    const docRef = db.collection(this.siteCol).doc(siteId);
+    const doc = await docRef.get();
+    if (!doc.exists) return null;
+
+    const currentData = doc.data() || {};
+    const existingReviews: SiteReview[] = Array.isArray(currentData.reviews)
+      ? currentData.reviews
+      : [];
+    const updatedReviews = [review, ...existingReviews];
+    const currentCount = Number(currentData.reviewCount || existingReviews.length);
+    const nextCount = currentCount + 1;
+
+    await docRef.update({
+      reviews: updatedReviews,
+      reviewCount: nextCount,
+      updatedAt: new Date().toISOString(),
+    });
+
+    return {
+      review,
+      reviews: updatedReviews,
+      reviewCount: nextCount,
+    };
+  }
+
+  // --- Festivals ---
+  static async getAllFestivals(limit: number = 30) {
+    const snapshot = await db.collection(this.festivalCol).limit(limit).get();
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   }
 }
