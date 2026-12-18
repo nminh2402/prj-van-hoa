@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -146,40 +146,76 @@ function getDefaultCoverByRegion(region: string): string {
 
 export const SmartRecommendScreen = ({ route, navigation }: any) => {
   const existingSites: HeritageSite[] = route.params?.sites || [];
-  const initialRegion: string = route.params?.initialRegion || 'Hà Nội';
-  const { setMapFocus } = useItinerary();
+  const { setMapFocus, savedRecommendation, saveRecommendation } = useItinerary();
+  const initialRegion: string =
+    route.params?.initialRegion || savedRecommendation?.lastRequest?.region || 'Hà Nội';
 
   const scrollRef = useRef<ScrollView>(null);
 
-  const [region, setRegion] = useState<string>(initialRegion || 'Hà Nội');
-  const regionOptions = REGIONS.includes(initialRegion)
+  const restored = savedRecommendation;
+  const [region, setRegion] = useState<string>(
+    restored?.lastRequest?.region || initialRegion || 'Hà Nội'
+  );
+  const regionOptions = REGIONS.includes(region)
     ? REGIONS
-    : [initialRegion, ...REGIONS];
-  const [interests, setInterests] = useState<string[]>([
-    'Văn hóa - Lịch sử',
-    'Khám phá phố cổ',
-  ]);
-  const [foodPreferences, setFoodPreferences] = useState<string[]>([
-    'Đặc sản địa phương',
-  ]);
-  const [budget, setBudget] = useState<BudgetLevel>('Trung bình');
-  const [companion, setCompanion] = useState<CompanionType>('Nhóm bạn');
-  const [duration, setDuration] = useState<TripDurationType>('1 ngày');
-  const [note, setNote] = useState<string>('');
+    : [region, ...REGIONS];
+  const [interests, setInterests] = useState<string[]>(
+    restored?.lastRequest?.interests || [
+      'Văn hóa - Lịch sử',
+      'Khám phá phố cổ',
+    ]
+  );
+  const [foodPreferences, setFoodPreferences] = useState<string[]>(
+    restored?.lastRequest?.foodPreferences || ['Đặc sản địa phương']
+  );
+  const [budget, setBudget] = useState<BudgetLevel>(
+    restored?.lastRequest?.budget || 'Trung bình'
+  );
+  const [companion, setCompanion] = useState<CompanionType>(
+    restored?.lastRequest?.companion || 'Nhóm bạn'
+  );
+  const [duration, setDuration] = useState<TripDurationType>(
+    restored?.lastRequest?.duration || '1 ngày'
+  );
+  const [note, setNote] = useState<string>(restored?.lastRequest?.note || '');
 
   const [loading, setLoading] = useState<boolean>(false);
-  const [formExpanded, setFormExpanded] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<ResultTab>('travel');
-  const [result, setResult] = useState<TravelRecommendationResponse | null>(null);
+  const [formExpanded, setFormExpanded] = useState<boolean>(!restored?.result);
+  const [activeTab, setActiveTab] = useState<ResultTab>(
+    restored?.activeTab || 'travel'
+  );
+  const [result, setResult] = useState<TravelRecommendationResponse | null>(
+    restored?.result || null
+  );
 
   const [lastRequest, setLastRequest] = useState<TravelRecommendationRequest | null>(
-    null
+    restored?.lastRequest || null
   );
-  const [planHistory, setPlanHistory] = useState<TravelRecommendationResponse[]>([]);
-  const [chatMessages, setChatMessages] = useState<RecommendationChatMessage[]>([]);
+  const [planHistory, setPlanHistory] = useState<TravelRecommendationResponse[]>(
+    restored?.planHistory || []
+  );
+  const [chatMessages, setChatMessages] = useState<RecommendationChatMessage[]>(
+    restored?.chatMessages || []
+  );
   const [followUpInput, setFollowUpInput] = useState<string>('');
   const [refining, setRefining] = useState<boolean>(false);
   const chatSectionYRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (result && lastRequest) {
+      saveRecommendation({
+        result,
+        lastRequest,
+        chatMessages,
+        planHistory,
+        activeTab,
+        existingSites: existingSites.length
+          ? existingSites
+          : restored?.existingSites || [],
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, lastRequest, chatMessages, planHistory, activeTab]);
 
   const toggleMultiItem = (
     list: string[],
