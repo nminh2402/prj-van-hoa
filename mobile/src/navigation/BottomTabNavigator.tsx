@@ -5,7 +5,6 @@ import { BottomTabParamList } from './types';
 import { HomeScreen } from '../screens/Home/HomeScreen';
 import { CulturalMapScreen } from '../screens/Map/CulturalMapScreen';
 import { ScannerScreen } from '../screens/Scanner/ScannerScreen';
-import { AudioTourScreen } from '../screens/AudioTour/AudioTourScreen';
 
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
@@ -193,16 +192,6 @@ export const BottomTabNavigator = () => {
           tabBarLabel: 'Tra cứu ảnh',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon type="camera" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="AudioTourTab"
-        component={AudioTourScreen}
-        options={{
-          tabBarLabel: 'Thư viện',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon type="audio" color={color} focused={focused} />
           ),
         }}
       />

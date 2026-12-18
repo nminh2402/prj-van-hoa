@@ -55,5 +55,4 @@ export type BottomTabParamList = {
       }
     | undefined;
   ScannerTab: undefined;
-  AudioTourTab: undefined;
 };

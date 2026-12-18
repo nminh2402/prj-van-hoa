@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { GeoCoordinates, HeritageSite } from '@prj-van-hoa/shared';
+import {
+  GeoCoordinates,
+  HeritageSite,
+  RecommendationChatMessage,
+  TravelRecommendationRequest,
+  TravelRecommendationResponse,
+} from '@prj-van-hoa/shared';
 import { ItineraryPlan } from '../data/itineraryUtils';
 
 export interface MapFocusState {
@@ -9,15 +15,27 @@ export interface MapFocusState {
   center?: GeoCoordinates;
 }
 
+export interface SavedRecommendationState {
+  result: TravelRecommendationResponse;
+  lastRequest: TravelRecommendationRequest;
+  chatMessages: RecommendationChatMessage[];
+  planHistory: TravelRecommendationResponse[];
+  activeTab: 'travel' | 'food' | 'timeline';
+  existingSites: HeritageSite[];
+}
+
 interface ItineraryContextValue {
   activePlan: ItineraryPlan | null;
   visitedIds: Record<string, boolean>;
   mapFocus: MapFocusState | null;
+  savedRecommendation: SavedRecommendationState | null;
   startPlan: (plan: ItineraryPlan) => void;
   toggleVisited: (siteId: string) => void;
   clearPlan: () => void;
   setMapFocus: (focus: MapFocusState | null) => void;
   clearMapFocus: () => void;
+  saveRecommendation: (state: SavedRecommendationState) => void;
+  clearRecommendation: () => void;
 }
 
 const ItineraryContext = createContext<ItineraryContextValue | null>(null);
@@ -28,6 +46,8 @@ export const ItineraryProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activePlan, setActivePlan] = useState<ItineraryPlan | null>(null);
   const [visitedIds, setVisitedIds] = useState<Record<string, boolean>>({});
   const [mapFocus, setMapFocusState] = useState<MapFocusState | null>(null);
+  const [savedRecommendation, setSavedRecommendation] =
+    useState<SavedRecommendationState | null>(null);
 
   const startPlan = useCallback((plan: ItineraryPlan) => {
     setActivePlan(prev => {
@@ -55,17 +75,28 @@ export const ItineraryProvider: React.FC<{ children: React.ReactNode }> = ({
     setMapFocusState(null);
   }, []);
 
+  const saveRecommendation = useCallback((state: SavedRecommendationState) => {
+    setSavedRecommendation(state);
+  }, []);
+
+  const clearRecommendation = useCallback(() => {
+    setSavedRecommendation(null);
+  }, []);
+
   return (
     <ItineraryContext.Provider
       value={{
         activePlan,
         visitedIds,
         mapFocus,
+        savedRecommendation,
         startPlan,
         toggleVisited,
         clearPlan,
         setMapFocus,
         clearMapFocus,
+        saveRecommendation,
+        clearRecommendation,
       }}
     >
       {children}
@@ -83,44 +114,84 @@ export const useItinerary = () => {
 
 export const ActiveItineraryWidget: React.FC<{
   onPress: (plan: ItineraryPlan) => void;
+  onPressRecommendation?: (saved: SavedRecommendationState) => void;
   onClear?: () => void;
-}> = ({ onPress, onClear }) => {
-  const { activePlan, visitedIds, clearPlan } = useItinerary();
+}> = ({ onPress, onPressRecommendation, onClear }) => {
+  const {
+    activePlan,
+    visitedIds,
+    clearPlan,
+    savedRecommendation,
+    clearRecommendation,
+  } = useItinerary();
 
-  if (!activePlan) return null;
-
-  const total = activePlan.sites.length;
-  const done = activePlan.sites.filter(s => visitedIds[s.id]).length;
+  if (!activePlan && !savedRecommendation) return null;
 
   return (
-    <View style={styles.widget}>
-      <TouchableOpacity
-        style={styles.left}
-        activeOpacity={0.88}
-        onPress={() => onPress(activePlan)}
-      >
-        <View style={styles.dot} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.label}>
-            Đang theo lịch trình ({done}/{total} điểm)
-          </Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {activePlan.title}
-          </Text>
-        </View>
-        <Text style={styles.openText}>Mở</Text>
-      </TouchableOpacity>
+    <View>
+      {savedRecommendation && (
+        <View style={styles.widget}>
+          <TouchableOpacity
+            style={styles.left}
+            activeOpacity={0.88}
+            onPress={() => onPressRecommendation?.(savedRecommendation)}
+          >
+            <View style={[styles.dot, { backgroundColor: '#C8963E' }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>
+                Gợi ý chuyến đi • {savedRecommendation.lastRequest.region} ({savedRecommendation.lastRequest.duration})
+              </Text>
+              <Text style={styles.title} numberOfLines={1}>
+                {savedRecommendation.result.summary ||
+                  `Lịch trình ${savedRecommendation.lastRequest.region}`}
+              </Text>
+            </View>
+            <Text style={styles.openText}>Mở lại</Text>
+          </TouchableOpacity>
 
-      <TouchableOpacity
-        onPress={() => {
-          clearPlan();
-          onClear?.();
-        }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        style={styles.closeBtn}
-      >
-        <Text style={styles.closeText}>✕</Text>
-      </TouchableOpacity>
+          <TouchableOpacity
+            onPress={clearRecommendation}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.closeBtn}
+          >
+            <Text style={styles.closeText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {activePlan && (
+        <View style={styles.widget}>
+          <TouchableOpacity
+            style={styles.left}
+            activeOpacity={0.88}
+            onPress={() => onPress(activePlan)}
+          >
+            <View style={styles.dot} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>
+                Đang theo lịch trình (
+                {activePlan.sites.filter(s => visitedIds[s.id]).length}/
+                {activePlan.sites.length} điểm)
+              </Text>
+              <Text style={styles.title} numberOfLines={1}>
+                {activePlan.title}
+              </Text>
+            </View>
+            <Text style={styles.openText}>Mở</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              clearPlan();
+              onClear?.();
+            }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.closeBtn}
+          >
+            <Text style={styles.closeText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 };

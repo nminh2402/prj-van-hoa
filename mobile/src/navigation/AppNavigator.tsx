@@ -35,6 +35,14 @@ export const AppNavigator = () => {
             navigationRef.navigate('ItineraryDetail', { plan });
           }
         }}
+        onPressRecommendation={saved => {
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('SmartRecommend', {
+              sites: saved.existingSites,
+              initialRegion: saved.lastRequest.region,
+            });
+          }
+        }}
       />
     </NavigationContainer>
   );
