@@ -20,13 +20,14 @@ import {
 
 export const ItineraryDetailScreen = ({ route, navigation }: any) => {
   const plan: ItineraryPlan = route.params?.plan;
-  const { activePlan, visitedIds, startPlan, toggleVisited } = useItinerary();
+  const { visitedIds, startPlan, toggleVisited } = useItinerary();
 
   useEffect(() => {
-    if (plan && activePlan?.id !== plan.id) {
+    if (plan) {
       startPlan(plan);
     }
-  }, [plan, activePlan?.id, startPlan]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.id]);
 
   const stops = useMemo(
     () => buildTimelineStops(plan?.sites || [], plan?.startHour ?? 8, plan?.startMinute ?? 30),

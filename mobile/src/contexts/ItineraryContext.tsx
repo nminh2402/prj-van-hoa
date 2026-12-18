@@ -88,6 +88,7 @@ export const ActiveItineraryWidget: React.FC<{
           clearPlan();
           onClear?.();
         }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         style={styles.closeBtn}
       >
         <Text style={styles.closeText}>✕</Text>
@@ -138,12 +139,18 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
   },
   closeBtn: {
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(139, 30, 30, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
   },
   closeText: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#7C6E65',
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });
 
