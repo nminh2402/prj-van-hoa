@@ -11,6 +11,7 @@ import {
   TextInput,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
+import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { artifactApi } from '../../api/artifactApi';
 import { siteApi } from '../../api/siteApi';
 import { CulturalArtifact, HeritageSite } from '@prj-van-hoa/shared';
@@ -782,6 +783,8 @@ export const HomeScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
+        <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
+
         {/* Banner Gợi ý Du lịch & Ẩm thực tự động theo nhu cầu */}
         <TouchableOpacity
           style={styles.recommendBanner}

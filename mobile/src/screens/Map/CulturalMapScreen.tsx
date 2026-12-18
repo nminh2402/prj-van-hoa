@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Header } from '../../components/common/Header';
+import { PlaceSearchButton } from '../../components/common/PlaceSearchButton';
 import { siteApi } from '../../api/siteApi';
 import { GeoCoordinates, HeritageSite } from '@prj-van-hoa/shared';
 import { getImageSource } from '../../assets/heritageImages';
@@ -396,6 +397,7 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
         }
       />
 
+      <PlaceSearchButton onPress={() => navigation.navigate('TravelSearch')} />
       <View style={styles.mapWrapper}>
         <WebView
           key={mapKey}
@@ -515,6 +517,7 @@ const styles = StyleSheet.create({
   },
   mapWrapper: {
     flex: 1,
+    marginTop: 12,
     position: 'relative',
   },
   map: {

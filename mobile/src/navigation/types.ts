@@ -20,6 +20,7 @@ export interface FestivalItem {
 
 export type RootStackParamList = {
   MainTabs: undefined;
+  TravelSearch: undefined;
   ArtifactDetail: {
     artifactId?: string;
     artifact?: CulturalArtifact;
