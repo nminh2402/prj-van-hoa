@@ -362,7 +362,12 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
   }
 
   if (site) {
-    const photos = site.gallery?.length ? site.gallery : [site.coverImage];
+    const isAiSearchedSite = site.id.startsWith('ai-search-') || !site.coverImage;
+    const photos = isAiSearchedSite
+      ? []
+      : site.gallery?.length
+        ? site.gallery
+        : [site.coverImage];
     const currentPhoto = photos[activePhotoIndex] || site.coverImage;
 
     return (
@@ -373,18 +378,20 @@ export const ArtifactDetailScreen = ({ route, navigation }: any) => {
         />
 
         <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={{ position: 'relative' }}>
-            <Image source={getImageSource(currentPhoto)} style={styles.coverImage} />
-            {photos.length > 1 && (
-              <View style={{ position: 'absolute', right: 12, bottom: 28, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
-                <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>
-                  {activePhotoIndex + 1} / {photos.length}
-                </Text>
-              </View>
-            )}
-          </View>
+          {!isAiSearchedSite && (
+            <View style={{ position: 'relative' }}>
+              <Image source={getImageSource(currentPhoto)} style={styles.coverImage} />
+              {photos.length > 1 && (
+                <View style={{ position: 'absolute', right: 12, bottom: 28, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
+                  <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>
+                    {activePhotoIndex + 1} / {photos.length}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
 
-          <View style={styles.body}>
+          <View style={[styles.body, isAiSearchedSite && styles.bodyNoImage]}>
             {photos.length > 1 && (
               <ScrollView
                 horizontal
@@ -767,6 +774,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     marginTop: -20,
+  },
+  bodyNoImage: {
+    marginTop: 0,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
   epochBadge: {
     alignSelf: 'flex-start',

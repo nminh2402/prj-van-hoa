@@ -480,10 +480,12 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
               activeOpacity={0.92}
               onPress={() => navigation.navigate('ArtifactDetail', { site: selectedSite })}
             >
-              <Image
-                source={getImageSource(selectedSite.coverImage)}
-                style={styles.previewImage}
-              />
+              {!selectedSite.id.startsWith('ai-search-') && !!selectedSite.coverImage && (
+                <Image
+                  source={getImageSource(selectedSite.coverImage)}
+                  style={styles.previewImage}
+                />
+              )}
               <View style={styles.previewBody}>
                 <Text style={styles.previewCategory} numberOfLines={1}>
                   {selectedSite.category || 'Di tích'} • {selectedSite.openingHours || '08:00 - 17:00'}
@@ -494,7 +496,11 @@ export const CulturalMapScreen = ({ route, navigation }: any) => {
                 <Text style={styles.previewAddress} numberOfLines={1}>
                   {selectedSite.address}
                 </Text>
-                <Text style={styles.previewAction}>Xem chi tiết & Thư viện ảnh →</Text>
+                <Text style={styles.previewAction}>
+                  {selectedSite.id.startsWith('ai-search-') || !selectedSite.coverImage
+                    ? 'Xem chi tiết địa điểm →'
+                    : 'Xem chi tiết & Thư viện ảnh →'}
+                </Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity

@@ -51,7 +51,7 @@ export const PlaceSearchDetailScreen = ({ route, navigation }: any) => {
       address: data.location,
       coordinates: coords,
       description: data.summary,
-      coverImage: 'local:hanoi_hoankiem',
+      coverImage: '',
       openingHours: data.openingHours,
       ticketPrice: data.ticketPrice,
       region: data.region,
